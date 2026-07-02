@@ -30,14 +30,14 @@ def validate_side(side: str) -> str:
 
 def validate_type(order_type: str) -> str:
     """
-    Validates and standardizes the order type. Must be MARKET or LIMIT.
+    Validates and standardizes the order type. Must be MARKET, LIMIT, or STOP_MARKET.
     """
     if not order_type:
         raise ValueError("Order type cannot be empty.")
     
     type_clean = order_type.strip().upper()
-    if type_clean not in ("MARKET", "LIMIT"):
-        raise ValueError(f"Invalid order type: '{order_type}'. Must be either 'MARKET' or 'LIMIT'.")
+    if type_clean not in ("MARKET", "LIMIT", "STOP_MARKET"):
+        raise ValueError(f"Invalid order type: '{order_type}'. Must be 'MARKET', 'LIMIT', or 'STOP_MARKET'.")
     
     return type_clean
 
@@ -62,7 +62,7 @@ def validate_price(price: str | float | int | None, order_type: str) -> float | 
     """
     Validates the price parameter.
     Required and must be a positive number for LIMIT orders.
-    Must be empty/None for MARKET orders.
+    Must be empty/None for MARKET and STOP_MARKET orders.
     """
     order_type_clean = validate_type(order_type)
     
@@ -78,7 +78,32 @@ def validate_price(price: str | float | int | None, order_type: str) -> float | 
             raise ValueError(f"Price must be greater than zero. Got {price_float}.")
         return price_float
         
-    else: # MARKET order
+    else: # MARKET or STOP_MARKET order
         if price is not None and str(price).strip() != "":
-            raise ValueError("Price should not be provided for MARKET orders.")
+            raise ValueError(f"Price should not be provided for {order_type_clean} orders.")
         return None
+
+def validate_stop_price(stop_price: str | float | int | None, order_type: str) -> float | None:
+    """
+    Validates the stopPrice parameter.
+    Required and must be a positive number for STOP_MARKET orders.
+    Must be empty/None for MARKET and LIMIT orders.
+    """
+    order_type_clean = validate_type(order_type)
+    
+    if order_type_clean == "STOP_MARKET":
+        if stop_price is None or str(stop_price).strip() == "":
+            raise ValueError("Stop Price (trigger price) is required for STOP_MARKET orders.")
+        try:
+            stop_price_float = float(stop_price)
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid stop price: '{stop_price}'. Must be a valid number.")
+            
+        if stop_price_float <= 0:
+            raise ValueError(f"Stop price must be greater than zero. Got {stop_price_float}.")
+        return stop_price_float
+    else:
+        if stop_price is not None and str(stop_price).strip() != "":
+            raise ValueError(f"Stop price should not be provided for {order_type_clean} orders.")
+        return None
+

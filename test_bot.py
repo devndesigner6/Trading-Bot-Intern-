@@ -8,7 +8,8 @@ from bot.validators import (
     validate_side,
     validate_type,
     validate_quantity,
-    validate_price
+    validate_price,
+    validate_stop_price
 )
 from bot.client import BinanceFuturesClient, BinanceAPIException, BinanceNetworkException
 
@@ -41,6 +42,7 @@ class TestValidators(unittest.TestCase):
     def test_validate_type(self):
         self.assertEqual(validate_type("market"), "MARKET")
         self.assertEqual(validate_type("limit"), "LIMIT")
+        self.assertEqual(validate_type("stop_market"), "STOP_MARKET")
         
         with self.assertRaises(ValueError):
             validate_type("STOP_LOSS")
@@ -71,10 +73,34 @@ class TestValidators(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_price("abc", "LIMIT")
             
-        # MARKET order price validation (price should be None)
+        # MARKET & STOP_MARKET order price validation (price should be None)
         self.assertIsNone(validate_price(None, "MARKET"))
+        self.assertIsNone(validate_price(None, "STOP_MARKET"))
         with self.assertRaises(ValueError):
             validate_price(100.5, "MARKET")
+        with self.assertRaises(ValueError):
+            validate_price(100.5, "STOP_MARKET")
+
+    def test_validate_stop_price(self):
+        # STOP_MARKET trigger price validation
+        self.assertEqual(validate_stop_price(95000, "STOP_MARKET"), 95000.0)
+        self.assertEqual(validate_stop_price("94200.5", "STOP_MARKET"), 94200.5)
+        
+        with self.assertRaises(ValueError):
+            validate_stop_price(None, "STOP_MARKET")
+        with self.assertRaises(ValueError):
+            validate_stop_price("", "STOP_MARKET")
+        with self.assertRaises(ValueError):
+            validate_stop_price(-5, "STOP_MARKET")
+            
+        # Other types should not have stop price
+        self.assertIsNone(validate_stop_price(None, "LIMIT"))
+        self.assertIsNone(validate_stop_price(None, "MARKET"))
+        with self.assertRaises(ValueError):
+            validate_stop_price(95000, "LIMIT")
+        with self.assertRaises(ValueError):
+            validate_stop_price(95000, "MARKET")
+
 
 
 class TestBinanceClient(unittest.TestCase):
